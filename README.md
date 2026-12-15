@@ -53,7 +53,7 @@ Three details that took some thought:
 - **Characters are counted as people count them.** An emoji with a skin tone is four `char` values in .NET but one
   character on screen. The count uses text elements (`StringInfo`), not `string.Length`.
 - **Tokenizing only when needed.** Typing a price does not tokenize the text again. Each panel only recomputes when
-  the text or the tokenizer changes.
+  the text or the tokenizer changes, and while you type it waits for a pause of a quarter of a second.
 
 ## Download size
 
@@ -74,6 +74,10 @@ Everything the page needs comes down to the browser on the first visit. Measured
 - **Raw text only.** A real chat request also spends tokens on message formatting, the system prompt and tool
   definitions, so its count is higher than the text alone.
 - **Words are counted by spaces.** That works for English or Spanish but means little for Chinese or Japanese.
+- **Up to 20,000 characters.** Every token is drawn as its own element, so longer text would make the page slow.
+  Ordinary text of that size takes under a second. A long run with no spaces, such as a base64 blob, is much slower
+  (about 2 seconds for 4,000 characters), because the tokenizer splits a very long word in time that grows faster
+  than its length.
 
 ## Run it locally
 

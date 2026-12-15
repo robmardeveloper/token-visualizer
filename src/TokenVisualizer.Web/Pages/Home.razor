@@ -1,6 +1,7 @@
 ﻿@page "/"
 @using System.Globalization
 @using TokenVisualizer.Core
+@implements IDisposable
 
 <PageTitle>Token visualizer</PageTitle>
 
@@ -14,11 +15,16 @@
     <span>Try a sample:</span>
     @foreach (var sample in SampleTexts.All)
     {
-        <button type="button" @onclick="() => text = sample.Text">@sample.Name</button>
+        <button type="button" @onclick="() => Show(sample.Text)">@sample.Name</button>
     }
 </div>
 
-<textarea @bind="text" @bind:event="oninput" rows="8" spellcheck="false" aria-label="Text to tokenize"></textarea>
+<textarea value="@text" @oninput="OnInputAsync" maxlength="@MaxCharacters" rows="8" spellcheck="false"
+          aria-label="Text to tokenize"></textarea>
+@if (text.Length >= MaxCharacters)
+{
+    <p class="limit">The text is limited to @MaxCharacters.ToString("N0", CultureInfo.InvariantCulture) characters, so the page stays responsive.</p>
+}
 
 <div class="options">
     <label>
@@ -47,10 +53,10 @@
 </div>
 
 <div class="panels">
-    <TokenView Info="Find(firstId)" Text="@text" PricePerMillionTokens="Price" />
+    <TokenView Info="Find(firstId)" Text="@shownText" PricePerMillionTokens="Price" />
     @if (!string.IsNullOrEmpty(secondId))
     {
-        <TokenView Info="Find(secondId)" Text="@text" PricePerMillionTokens="Price" />
+        <TokenView Info="Find(secondId)" Text="@shownText" PricePerMillionTokens="Price" />
     }
 </div>
 
@@ -71,10 +77,19 @@
     of the course <a href="https://github.com/rohitg00/ai-engineering-from-scratch">AI Engineering from Scratch</a> (MIT).
     Tokenizers by <a href="https://www.nuget.org/packages/Microsoft.ML.Tokenizers">Microsoft.ML.Tokenizers</a>.
     Built with Blazor WebAssembly.
+    <a href="https://github.com/robmardeveloper/token-visualizer">Source on GitHub</a>.
 </footer>
 
 @code {
+    // Every token is drawn as its own element, so very long text would make the page slow.
+    private const int MaxCharacters = 20_000;
+
+    // Tokenize once typing pauses, not on every key.
+    private static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(250);
+
     private string text = SampleTexts.All[0].Text;
+    private string shownText = SampleTexts.All[0].Text;
+    private CancellationTokenSource? pending;
     private string firstId = TokenizerCatalog.All[0].Id;
     private string secondId = TokenizerCatalog.All[1].Id;
     private string priceText = "";
@@ -83,6 +98,46 @@
     private decimal? Price =>
         decimal.TryParse(priceText.Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out var value)
         && value >= 0 ? value : null;
+
+    private async Task OnInputAsync(ChangeEventArgs e)
+    {
+        // maxlength stops typing and pasting. This also covers text set any other way.
+        var value = e.Value?.ToString() ?? "";
+        text = value.Length > MaxCharacters ? value[..MaxCharacters] : value;
+        var token = Restart();
+        try
+        {
+            await Task.Delay(TypingPause, token);
+        }
+        catch (TaskCanceledException)
+        {
+            return;
+        }
+
+        shownText = text;
+    }
+
+    private void Show(string sample)
+    {
+        Restart();
+        text = sample;
+        shownText = sample;
+    }
+
+    // Cancels the update still waiting, if any, so only the last one shows.
+    private CancellationToken Restart()
+    {
+        pending?.Cancel();
+        pending?.Dispose();
+        pending = new CancellationTokenSource();
+        return pending.Token;
+    }
+
+    public void Dispose()
+    {
+        pending?.Cancel();
+        pending?.Dispose();
+    }
 
     private static TokenizerInfo Find(string id) => TokenizerCatalog.All.First(info => info.Id == id);
 }
