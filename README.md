@@ -8,7 +8,7 @@ entirely in the browser with Blazor WebAssembly. The text is never sent to a ser
 
 **Try it:** https://robmardeveloper.github.io/token-visualizer/
 
-![The same Spanish paragraph split by two tokenizers: 48 tokens with o200k_base and 56 with cl100k_base](docs/screenshot.png)
+![Picking the Spanish sample and then the C# sample, and typing a price: both tokenizers update the split, the counts and the cost](docs/demo.gif)
 
 ## What it shows
 
